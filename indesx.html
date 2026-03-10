@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+
+<meta charset="UTF-8">
+<title>Panel Operativo de Tareas</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+
+body{
+font-family:Arial;
+background:#f4f4f4;
+margin:20px;
+}
+
+h1{
+text-align:center;
+}
+
+.tabs{
+text-align:center;
+margin-bottom:20px;
+}
+
+.tabs button{
+padding:10px 20px;
+margin:5px;
+border:none;
+background:#007BFF;
+color:white;
+cursor:pointer;
+border-radius:5px;
+}
+
+.panel{
+display:none;
+background:white;
+padding:20px;
+border-radius:10px;
+box-shadow:0px 2px 8px rgba(0,0,0,0.2);
+}
+
+input,select{
+padding:8px;
+margin:5px;
+}
+
+button{
+padding:8px;
+margin:5px;
+border:none;
+border-radius:5px;
+cursor:pointer;
+}
+
+.usuario{
+background:#eee;
+padding:10px;
+margin:5px;
+border-radius:5px;
+}
+
+.editar{background:#ffc107}
+.eliminar{background:#dc3545;color:white}
+
+.tarea{
+background:#fff;
+border-left:6px solid #007BFF;
+margin:10px;
+padding:15px;
+border-radius:6px;
+}
+
+.finalizar{background:#28a745;color:white;}
+.pausar{background:#ffc107;}
+.anular{background:#dc3545;color:white;}
+.cancelar{background:#6c757d;color:white;}
+
+canvas{
+border:1px solid black;
+}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>Panel Operativo de Tareas</h1>
+
+<div class="tabs">
+
+<button onclick="loginAdmin()">Administrador</button>
+
+<button onclick="loginUsuario()">Tareas Programadas</button>
+
+<button onclick="verInformes()">Informes de trabajos</button>
+
+</div>
+
+
+<div id="loginAdmin" class="panel">
+
+<h2>Login Administrador</h2>
+
+<input type="password" id="claveAdmin" placeholder="Clave">
+
+<button onclick="validarAdmin()">Ingresar</button>
+
+</div>
+
+
+<div id="admin" class="panel">
+
+<h2>Administrador</h2>
+
+<h3>Subir logo empresa (para PDF futuro)</h3>
+
+<input type="file" id="logoEmpresa">
+
+<hr>
+
+<h3>Crear Tarea</h3>
+
+<input type="time" id="hora">
+
+<select id="descripcion">
+<option value="">Seleccione tarea</option>
+<option value="Desinsectación">Desinsectación</option>
+<option value="Cordón sanitario">Cordón sanitario</option>
+<option value="Termonebulización">Termonebulización</option>
+</select>
+
+<input type="text" id="descripcionExtra" placeholder="Otra tarea (opcional)">
+
+<select id="responsableSelect">
+<option value="">Seleccione responsable</option>
+</select>
+
+<button onclick="crearTarea()">Agregar tarea</button>
+
+<hr>
+
+<h3>Cambiar clave administrador</h3>
+
+<input type="password" id="nuevaClaveAdmin" placeholder="Nueva clave">
+
+<button onclick="cambiarClaveAdmin()">Cambiar clave</button>
+
+<hr>
+
+<h3>Crear usuario</h3>
+
+<input id="usuarioNombre" placeholder="Nombre usuario">
+
+<input type="password" id="usuarioClave" placeholder="Clave usuario">
+
+<button onclick="crearUsuario()">Crear usuario</button>
+
+<h3>Usuarios registrados</h3>
+
+<div id="listaUsuarios"></div>
+
+</div>
+
+
+<div id="loginUsuario" class="panel">
+
+<h2>Acceso Usuario</h2>
+
+<select id="usuarioSelect"></select>
+
+<input type="password" id="claveLogin" placeholder="Clave">
+
+<button onclick="validarUsuario()">Ingresar</button>
+
+</div>
+
+
+<div id="tareas" class="panel">
+
+<h2>Tareas Programadas</h2>
+
+<div id="listaTareas"></div>
+
+</div>
+
+
+<div id="firmaPanel" class="panel">
+
+<h2>Legalizar Firma</h2>
+
+<input id="nombreFirma" placeholder="Nombre firmante">
+
+<input id="dniFirma" placeholder="DNI / Cédula">
+
+<br><br>
+
+<canvas id="firmaCanvas" width="300" height="150"></canvas>
+
+<br>
+
+<button onclick="limpiarFirma()">Limpiar firma</button>
+
+<input type="file" id="imagenFirma">
+
+<br><br>
+
+<button class="finalizar" onclick="guardarFirma()">Finalizar</button>
+
+</div>
+
+
+<div id="informes" class="panel">
+
+<h2>Informes de trabajos</h2>
+
+<div id="listaInformes"></div>
+
+</div>
+
+
+<script>
+
+let tareaActual=null
+
+if(!localStorage.getItem("adminClave")){
+localStorage.setItem("adminClave","0000")
+}
+
+function ocultar(){
+document.querySelectorAll(".panel").forEach(p=>p.style.display="none")
+}
+
+function loginAdmin(){
+ocultar()
+document.getElementById("loginAdmin").style.display="block"
+}
+
+function validarAdmin(){
+
+let clave=document.getElementById("claveAdmin").value
+
+if(clave===localStorage.getItem("adminClave")){
+
+ocultar()
+document.getElementById("admin").style.display="block"
+mostrarUsuarios()
+cargarResponsables()
+
+}else{
+
+alert("Clave incorrecta")
+
+}
+
+}
+
+function cambiarClaveAdmin(){
+
+let nueva=document.getElementById("nuevaClaveAdmin").value
+localStorage.setItem("adminClave",nueva)
+
+alert("Clave cambiada")
+
+}
+
+function loginUsuario(){
+
+ocultar()
+document.getElementById("loginUsuario").style.display="block"
+
+cargarUsuariosSelect()
+
+}
+
+function crearUsuario(){
+
+let nombre=document.getElementById("usuarioNombre").value
+let clave=document.getElementById("usuarioClave").value
+
+let usuarios=JSON.parse(localStorage.getItem("usuarios"))||[]
+
+if(usuarios.length>=20){
+alert("Máximo 20 usuarios")
+return
+}
+
+usuarios.push({nombre,clave})
+
+localStorage.setItem("usuarios",JSON.stringify(usuarios))
+
+mostrarUsuarios()
+cargarResponsables()
+
+}
+
+function mostrarUsuarios(){
+
+let cont=document.getElementById("listaUsuarios")
+
+let usuarios=JSON.parse(localStorage.getItem("usuarios"))||[]
+
+cont.innerHTML=""
+
+usuarios.forEach((u,i)=>{
+
+cont.innerHTML+=`
+
+<div class="usuario">
+
+${u.nombre}
+
+<button class="editar" onclick="editarUsuario(${i})">Editar</button>
+
+<button class="eliminar" onclick="eliminarUsuario(${i})">Eliminar</button>
+
+</div>
+
+`
+
+})
+
+}
+
+function editarUsuario(i){
+
+let usuarios=JSON.parse(localStorage.getItem("usuarios"))
+
+let nuevoNombre=prompt("Nuevo nombre",usuarios[i].nombre)
+let nuevaClave=prompt("Nueva clave",usuarios[i].clave)
+
+usuarios[i].nombre=nuevoNombre
+usuarios[i].clave=nuevaClave
+
+localStorage.setItem("usuarios",JSON.stringify(usuarios))
+
+mostrarUsuarios()
+cargarResponsables()
+
+}
+
+function eliminarUsuario(i){
+
+let usuarios=JSON.parse(localStorage.getItem("usuarios"))
+
+usuarios.splice(i,1)
+
+localStorage.setItem("usuarios",JSON.stringify(usuarios))
+
+mostrarUsuarios()
+cargarResponsables()
+
+}
+
+function cargarResponsables(){
+
+let select=document.getElementById("responsableSelect")
+
+let usuarios=JSON.parse(localStorage.getItem("usuarios"))||[]
+
+select.innerHTML='<option value="">Seleccione responsable</option>'
+
+usuarios.forEach(u=>{
+
+select.innerHTML+=`<option>${u.nombre}</option>`
+
+})
+
+}
+
+function cargarUsuariosSelect(){
+
+let select=document.getElementById("usuarioSelect")
+
+let usuarios=JSON.parse(localStorage.getItem("usuarios"))||[]
+
+select.innerHTML=""
+
+usuarios.forEach(u=>{
+
+select.innerHTML+=`<option>${u.nombre}</option>`
+
+})
+
+}
+
+function validarUsuario(){
+
+let usuario=document.getElementById("usuarioSelect").value
+let clave=document.getElementById("claveLogin").value
+
+let usuarios=JSON.parse(localStorage.getItem("usuarios"))||[]
+
+let valido=usuarios.find(u=>u.nombre===usuario && u.clave===clave)
+
+if(valido){
+
+ocultar()
+document.getElementById("tareas").style.display="block"
+
+mostrarTareas(usuario)
+
+}else{
+
+alert("Clave incorrecta")
+
+}
+
+}
+
+function obtenerTareas(){
+return JSON.parse(localStorage.getItem("tareas"))||[]
+}
+
+function guardarTareas(t){
+localStorage.setItem("tareas",JSON.stringify(t))
+}
+
+function crearTarea(){
+
+let hora=document.getElementById("hora").value
+let descripcion=document.getElementById("descripcion").value
+let extra=document.getElementById("descripcionExtra").value
+let responsable=document.getElementById("responsableSelect").value
+
+if(extra!=""){
+descripcion=extra
+}
+
+let tareas=obtenerTareas()
+
+tareas.push({
+hora,
+descripcion,
+responsable,
+estado:"Pendiente"
+})
+
+guardarTareas(tareas)
+
+alert("Tarea creada")
+
+}
+
+function cambiarEstado(i,estado){
+
+let tareas=obtenerTareas()
+
+tareas[i].estado=estado
+
+if(estado==="Finalizado"){
+
+tareas[i].fecha=new Date().toLocaleDateString()
+tareas[i].horaFin=new Date().toLocaleTimeString()
+
+tareaActual=tareas[i]
+
+ocultar()
+document.getElementById("firmaPanel").style.display="block"
+
+}
+
+guardarTareas(tareas)
+
+mostrarTareas()
+
+}
+
+function mostrarTareas(){
+
+let cont=document.getElementById("listaTareas")
+
+cont.innerHTML=""
+
+let tareas=obtenerTareas()
+
+tareas.sort((a,b)=>a.hora.localeCompare(b.hora))
+
+tareas.forEach((t,i)=>{
+
+cont.innerHTML+=`
+
+<div class="tarea">
+
+<h3>${t.hora}</h3>
+
+<p>${t.descripcion}</p>
+
+<p><b>Responsable:</b> ${t.responsable}</p>
+
+<p><b>Estado:</b> ${t.estado}</p>
+
+<button class="finalizar" onclick="cambiarEstado(${i},'Finalizado')">Finalizar</button>
+
+<button class="pausar" onclick="cambiarEstado(${i},'Pausado')">Pausar</button>
+
+<button class="anular" onclick="cambiarEstado(${i},'Anulado')">Anular</button>
+
+<button class="cancelar" onclick="cambiarEstado(${i},'Cancelado')">Cancelar</button>
+
+</div>
+
+`
+
+})
+
+}
+
+let canvas=document.getElementById("firmaCanvas")
+let ctx=canvas.getContext("2d")
+
+let dibujando=false
+
+canvas.addEventListener("mousedown",()=>dibujando=true)
+canvas.addEventListener("mouseup",()=>dibujando=false)
+canvas.addEventListener("mousemove",dibujar)
+
+function dibujar(e){
+
+if(!dibujando) return
+
+ctx.lineWidth=2
+ctx.lineCap="round"
+
+ctx.lineTo(e.offsetX,e.offsetY)
+ctx.stroke()
+
+ctx.beginPath()
+ctx.moveTo(e.offsetX,e.offsetY)
+
+}
+
+function limpiarFirma(){
+
+ctx.clearRect(0,0,canvas.width,canvas.height)
+
+}
+
+function guardarFirma(){
+
+let firma=canvas.toDataURL()
+
+let nombre=document.getElementById("nombreFirma").value
+let dni=document.getElementById("dniFirma").value
+
+let informes=JSON.parse(localStorage.getItem("informes"))||[]
+
+informes.push({
+trabajo:tareaActual.descripcion,
+responsable:tareaActual.responsable,
+fecha:tareaActual.fecha,
+hora:tareaActual.horaFin,
+nombre,
+dni,
+firma
+})
+
+localStorage.setItem("informes",JSON.stringify(informes))
+
+generarPDF(informes[informes.length-1])
+
+alert("Trabajo registrado")
+
+verInformes()
+
+}
+
+function generarPDF(data){
+
+const { jsPDF } = window.jspdf
+
+let pdf=new jsPDF()
+
+pdf.text("ACTA DE TRABAJO",20,20)
+
+pdf.text("Trabajo: "+data.trabajo,20,40)
+pdf.text("Responsable: "+data.responsable,20,50)
+pdf.text("Fecha: "+data.fecha,20,60)
+pdf.text("Hora: "+data.hora,20,70)
+
+pdf.text("Firmante: "+data.nombre,20,90)
+pdf.text("DNI: "+data.dni,20,100)
+
+pdf.addImage(data.firma,"PNG",20,110,60,30)
+
+pdf.save("acta_trabajo.pdf")
+
+}
+
+function verInformes(){
+
+ocultar()
+
+document.getElementById("informes").style.display="block"
+
+let cont=document.getElementById("listaInformes")
+
+let informes=JSON.parse(localStorage.getItem("informes"))||[]
+
+cont.innerHTML=""
+
+informes.forEach(i=>{
+
+cont.innerHTML+=`
+
+<div class="tarea">
+
+Trabajo: ${i.trabajo}<br>
+Responsable: ${i.responsable}<br>
+Fecha: ${i.fecha}<br>
+Hora: ${i.hora}
+
+</div>
+
+`
+
+})
+
+}
+
+</script>
+
+</body>
+</html>
